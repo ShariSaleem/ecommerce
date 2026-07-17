@@ -74,14 +74,45 @@
           @enderror
         </div>
         <div class="form-group">
-          <label for="size">Size</label>
-          <select name="size[]" class="form-control selectpicker"  multiple data-live-search="true">
+          <label for="size">Available Sizes</label>
+          <select name="size[]" class="form-control selectpicker" multiple data-live-search="true">
               <option value="">--Select any size--</option>
               <option value="S">Small (S)</option>
               <option value="M">Medium (M)</option>
               <option value="L">Large (L)</option>
               <option value="XL">Extra Large (XL)</option>
           </select>
+        </div>
+
+        <div class="form-row">
+          <div class="form-group col-md-3">
+            <label for="stock_s">Small (S) Stock <span class="text-danger">*</span></label>
+            <input id="stock_s" type="number" name="stock_s" min="0" step="1" value="{{old('stock_s',0)}}" class="form-control" required>
+            @error('stock_s')
+            <span class="text-danger">{{$message}}</span>
+            @enderror
+          </div>
+          <div class="form-group col-md-3">
+            <label for="stock_m">Medium (M) Stock <span class="text-danger">*</span></label>
+            <input id="stock_m" type="number" name="stock_m" min="0" step="1" value="{{old('stock_m',0)}}" class="form-control" required>
+            @error('stock_m')
+            <span class="text-danger">{{$message}}</span>
+            @enderror
+          </div>
+          <div class="form-group col-md-3">
+            <label for="stock_l">Large (L) Stock <span class="text-danger">*</span></label>
+            <input id="stock_l" type="number" name="stock_l" min="0" step="1" value="{{old('stock_l',0)}}" class="form-control" required>
+            @error('stock_l')
+            <span class="text-danger">{{$message}}</span>
+            @enderror
+          </div>
+          <div class="form-group col-md-3">
+            <label for="stock_xl">Extra Large (XL) Stock <span class="text-danger">*</span></label>
+            <input id="stock_xl" type="number" name="stock_xl" min="0" step="1" value="{{old('stock_xl',0)}}" class="form-control" required>
+            @error('stock_xl')
+            <span class="text-danger">{{$message}}</span>
+            @enderror
+          </div>
         </div>
 
         <div class="form-group">
@@ -106,13 +137,6 @@
           </select>
         </div>
 
-        <div class="form-group">
-          <label for="stock">Quantity <span class="text-danger">*</span></label>
-          <input id="quantity" type="number" name="stock" min="0" placeholder="Enter quantity"  value="{{old('stock')}}" class="form-control">
-          @error('stock')
-          <span class="text-danger">{{$message}}</span>
-          @enderror
-        </div>
         <div class="form-group">
           <label for="inputPhoto" class="col-form-label">Photo <span class="text-danger">*</span></label>
           <div class="input-group">

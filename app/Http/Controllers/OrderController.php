@@ -12,6 +12,7 @@ use Notification;
 use Helper;
 use Illuminate\Support\Str;
 use App\Notifications\StatusNotification;
+use Illuminate\Support\Facades\Auth;
 
 class OrderController extends Controller
 {
@@ -56,9 +57,12 @@ class OrderController extends Controller
         ]);
         // return $request->all();
 
-        if(empty(Cart::where('user_id',auth()->user()->id)->where('order_id',null)->first())){
-            request()->session()->flash('error','Cart is Empty !');
-            return back();
+        // If user is logged in, ensure they actually have items in cart
+        if (Auth::check()) {
+            if (empty(Cart::where('user_id', Auth::id())->where('order_id', null)->first())) {
+                request()->session()->flash('error','Cart is Empty !');
+                return back();
+            }
         }
         // $cart=Cart::get();
         // // return $cart;
@@ -91,45 +95,64 @@ class OrderController extends Controller
         $order=new Order();
         $order_data=$request->all();
         $order_data['order_number']='ORD-'.strtoupper(Str::random(10));
-        $order_data['user_id']=$request->user()->id;
-        $order_data['shipping_id']=$request->shipping;
-        $shipping=Shipping::where('id',$order_data['shipping_id'])->pluck('price');
-        // return session('coupon')['value'];
-        $order_data['sub_total']=Helper::totalCartPrice();
-        $order_data['quantity']=Helper::cartCount();
+        // user_id is optional: set only if logged in
+        $order_data['user_id']=Auth::id();
+        // fixed shipping cost across Pakistan
+        $order_data['shipping_id'] = null;
+        $order_data['sub_total'] = Helper::totalCartPrice();
+        $order_data['quantity'] = Helper::cartCount();
+
+        $shippingCost = 300;
+
         if(session('coupon')){
-            $order_data['coupon']=session('coupon')['value'];
-        }
-        if($request->shipping){
-            if(session('coupon')){
-                $order_data['total_amount']=Helper::totalCartPrice()+$shipping[0]-session('coupon')['value'];
-            }
-            else{
-                $order_data['total_amount']=Helper::totalCartPrice()+$shipping[0];
-            }
-        }
-        else{
-            if(session('coupon')){
-                $order_data['total_amount']=Helper::totalCartPrice()-session('coupon')['value'];
-            }
-            else{
-                $order_data['total_amount']=Helper::totalCartPrice();
-            }
+            $order_data['coupon'] = session('coupon')['value'];
+            $order_data['total_amount'] = Helper::totalCartPrice() + $shippingCost - session('coupon')['value'];
+        } else {
+            $order_data['total_amount'] = Helper::totalCartPrice() + $shippingCost;
         }
         // return $order_data['total_amount'];
         $order_data['status']="new";
-        if(request('payment_method')=='paypal'){
-            $order_data['payment_method']='paypal';
-            $order_data['payment_status']='paid';
+        // only allow methods that match DB enum (cod, jazzcash, easypaisa)
+        $method = $request->input('payment_method');
+        if (!in_array($method, ['cod','jazzcash','easypaisa'])) {
+            return back()->with('error','Please select a valid payment method.');
         }
-        else{
-            $order_data['payment_method']='cod';
-            $order_data['payment_status']='Unpaid';
-        }
+        $order_data['payment_method'] = $method;
+        $order_data['payment_status'] = 'Unpaid';
         $order->fill($order_data);
         $status=$order->save();
+
+        // For logged-in users, attach carts and decrease stock;
+        // for guests, just create the order record (no cart rows).
+        if (Auth::check()) {
+            Cart::where('user_id', Auth::id())
+                ->where('order_id', null)
+                ->update(['order_id' => $order->id]);
+
+            $order->load('cart.product.sizes');
+            foreach ($order->cart as $cart) {
+                $product = $cart->product;
+                if (!$product) {
+                    continue;
+                }
+
+                if ($cart->size) {
+                    $sizeRow = $product->sizes()->where('size', $cart->size)->first();
+                    if ($sizeRow) {
+                        $sizeRow->stock = max(0, $sizeRow->stock - $cart->quantity);
+                        $sizeRow->save();
+                    }
+                    // keep total product stock in sync with per-size stocks
+                    $product->stock = $product->sizes()->sum('stock');
+                    $product->save();
+                } else {
+                    $product->stock = max(0, $product->stock - $cart->quantity);
+                    $product->save();
+                }
+            }
+        }
+
         if($order)
-        // dd($order->id);
         $users=User::where('role','admin')->first();
         $details=[
             'title'=>'New order created',
@@ -137,14 +160,9 @@ class OrderController extends Controller
             'fas'=>'fa-file-alt'
         ];
         Notification::send($users, new StatusNotification($details));
-        if(request('payment_method')=='paypal'){
-            return redirect()->route('payment')->with(['id'=>$order->id]);
-        }
-        else{
-            session()->forget('cart');
-            session()->forget('coupon');
-        }
-        Cart::where('user_id', auth()->user()->id)->where('order_id', null)->update(['order_id' => $order->id]);
+        // clear cart & coupon after order
+        session()->forget('cart');
+        session()->forget('coupon');
 
         // dd($users);        
         request()->session()->flash('success','Your product successfully placed in order');
@@ -190,15 +208,7 @@ class OrderController extends Controller
             'status'=>'required|in:new,process,delivered,cancel'
         ]);
         $data=$request->all();
-        // return $request->status;
-        if($request->status=='delivered'){
-            foreach($order->cart as $cart){
-                $product=$cart->product;
-                // return $product;
-                $product->stock -=$cart->quantity;
-                $product->save();
-            }
-        }
+        // stock already decreased at order creation time
         $status=$order->fill($data)->save();
         if($status){
             request()->session()->flash('success','Successfully updated order');

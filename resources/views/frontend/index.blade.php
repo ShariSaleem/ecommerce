@@ -144,8 +144,8 @@
                                                 @php
                                                     $after_discount=($product->price-($product->price*$product->discount)/100);
                                                 @endphp
-                                                <span>${{number_format($after_discount,2)}}</span>
-                                                <del style="padding-left:4%;">${{number_format($product->price,2)}}</del>
+                                                <span>{{ Helper::currency($after_discount) }}</span>
+                                                <del style="padding-left:4%;">{{ Helper::currency($product->price) }}</del>
                                             </div>
                                         </div>
                                     </div>
@@ -234,13 +234,6 @@
                             </div>
                             <div class="product-content">
                                 <h3><a href="{{route('product-detail',$product->slug)}}">{{$product->title}}</a></h3>
-                                <div class="product-price">
-                                    <span class="old">${{number_format($product->price,2)}}</span>
-                                    @php
-                                    $after_discount=($product->price-($product->price*$product->discount)/100)
-                                    @endphp
-                                    <span>${{number_format($after_discount,2)}}</span>
-                                </div>
                             </div>
                         </div>
                         <!-- End Single Product -->
@@ -287,7 +280,7 @@
                                 <div class="col-lg-6 col-md-6 col-12 no-padding">
                                     <div class="content">
                                         <h4 class="title"><a href="#">{{$product->title}}</a></h4>
-                                        <p class="price with-discount">${{number_format($product->discount,2)}}</p>
+                                        <p class="price with-discount">{{ Helper::currency($product->discount) }}</p>
                                     </div>
                                 </div>
                                 </div>
@@ -451,30 +444,32 @@
                                         <div class="quickview-peragraph">
                                             <p>{!! html_entity_decode($product->summary) !!}</p>
                                         </div>
-                                        @if($product->size)
+                                        @php
+                                            $sizeRecords = $product->sizes ?? collect();
+                                        @endphp
+                                        @if($sizeRecords->count() > 0 || $product->size)
                                             <div class="size">
-                                                <div class="row">
-                                                    <div class="col-lg-6 col-12">
-                                                        <h5 class="title">Size</h5>
-                                                        <select>
-                                                            @php
-                                                            $sizes=explode(',',$product->size);
-                                                            // dd($sizes);
-                                                            @endphp
-                                                            @foreach($sizes as $size)
-                                                                <option>{{$size}}</option>
-                                                            @endforeach
-                                                        </select>
-                                                    </div>
-                                                    {{-- <div class="col-lg-6 col-12">
-                                                        <h5 class="title">Color</h5>
-                                                        <select>
-                                                            <option selected="selected">orange</option>
-                                                            <option>purple</option>
-                                                            <option>black</option>
-                                                            <option>pink</option>
-                                                        </select>
-                                                    </div> --}}
+                                                <h5 class="title">Size</h5>
+                                                <div class="d-flex flex-wrap">
+                                                    @php
+                                                        $sizes = $sizeRecords->count() > 0
+                                                            ? $sizeRecords->pluck('size')->toArray()
+                                                            : explode(',',$product->size);
+                                                    @endphp
+                                                    @foreach($sizes as $size)
+                                                        @php
+                                                            $stockForSize = $sizeRecords->count() > 0
+                                                                ? optional($sizeRecords->firstWhere('size',$size))->stock ?? 0
+                                                                : $product->stock;
+                                                            $disabled = $stockForSize <= 0;
+                                                        @endphp
+                                                        <label class="mr-2 mb-2">
+                                                            <input type="radio" name="size" value="{{$size}}" class="d-none" {{ $disabled ? 'disabled' : '' }} required>
+                                                            <span class="badge {{$disabled ? 'badge-secondary' : 'badge-primary'}}">
+                                                                {{$size}} @if($disabled) (Out of stock) @else ({{$stockForSize}} in stock) @endif
+                                                            </span>
+                                                        </label>
+                                                    @endforeach
                                                 </div>
                                             </div>
                                         @endif

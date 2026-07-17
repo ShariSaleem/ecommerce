@@ -29,7 +29,7 @@
             <td>{{$order->first_name}} {{$order->last_name}}</td>
             <td>{{$order->email}}</td>
             <td>{{$order->quantity}}</td>
-            <td>${{$order->shipping->price}}</td>
+            {{-- <td>${{$order->shipping->price}}</td> --}}
             <td>${{number_format($order->total_amount,2)}}</td>
             <td>
                 @if($order->status=='new')
@@ -82,7 +82,7 @@
                           $shipping_charge=DB::table('shippings')->where('id',$order->shipping_id)->pluck('price');
                       @endphp
                         <td>Shipping Charge</td>
-                        <td> :${{$order->shipping->price}}</td>
+                        {{-- <td> :${{$order->shipping->price}}</td> --}}
                     </tr>
                     <tr>
                         <td>Total Amount</td>
@@ -96,6 +96,36 @@
                         <td>Payment Status</td>
                         <td> : {{$order->payment_status}}</td>
                     </tr>
+              </table>
+            </div>
+          </div>
+
+          <div class="col-lg-12 mt-4">
+            <div class="order-info">
+              <h4 class="text-center pb-4">ORDER ITEMS</h4>
+              <table class="table table-bordered">
+                <thead>
+                  <tr>
+                    <th>#</th>
+                    <th>Product</th>
+                    <th>Size</th>
+                    <th>Quantity</th>
+                    <th>Price</th>
+                    <th>Subtotal</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  @foreach($order->cart as $index => $cart)
+                    <tr>
+                      <td>{{ $index + 1 }}</td>
+                      <td>{{ optional($cart->product)->title }}</td>
+                      <td>{{ $cart->size ?? '-' }}</td>
+                      <td>{{ $cart->quantity }}</td>
+                      <td>{{ Helper::currency($cart->price) }}</td>
+                      <td>{{ Helper::currency($cart->amount) }}</td>
+                    </tr>
+                  @endforeach
+                </tbody>
               </table>
             </div>
           </div>

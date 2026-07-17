@@ -40,6 +40,15 @@ class LoginController extends Controller
     public function credentials(Request $request){
         return ['email'=>$request->email,'password'=>$request->password,'status'=>'active','role'=>'admin'];
     }
+
+    /**
+     * After user is authenticated, redirect to intended URL (e.g. cart/checkout)
+     * instead of always home.
+     */
+    protected function authenticated(Request $request, $user)
+    {
+        return redirect()->intended($this->redirectPath());
+    }
     public function __construct()
     {
         $this->middleware('guest')->except('logout');

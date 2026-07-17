@@ -84,7 +84,10 @@
                                                 @php 
                                                     $after_discount=($product_detail->price-(($product_detail->price*$product_detail->discount)/100));
                                                 @endphp
-												<p class="price"><span class="discount">${{number_format($after_discount,2)}}</span><s>${{number_format($product_detail->price,2)}}</s> </p>
+												<p class="price">
+                                                    <span class="discount">{{ Helper::currency($after_discount) }}</span>
+                                                    <s>{{ Helper::currency($product_detail->price) }}</s>
+                                                </p>
 												<p class="description">{!!($product_detail->summary)!!}</p>
 											</div>
 											<!--/ End Description -->
@@ -99,26 +102,42 @@
 												</ul>
 											</div> --}}
 											<!--/ End Color -->
-											<!-- Size -->
-											@if($product_detail->size)
-												<div class="size mt-4">
-													<h4>Size</h4>
-													<ul>
-														@php 
-															$sizes=explode(',',$product_detail->size);
-															// dd($sizes);
-														@endphp
-														@foreach($sizes as $size)
-														<li><a href="#" class="one">{{$size}}</a></li>
-														@endforeach
-													</ul>
-												</div>
-											@endif
-											<!--/ End Size -->
 											<!-- Product Buy -->
 											<div class="product-buy">
-												<form action="{{route('single-add-to-cart')}}" method="POST">
+												<form action="{{route('single-add-to-cart')}}" method="POST" id="add-to-cart-form">
 													@csrf 
+													<!-- Size -->
+													@php
+														$sizeRecords = $product_detail->sizes ?? collect();
+													@endphp
+													@if($sizeRecords->count() > 0 || $product_detail->size)
+														<div class="size mt-2 mb-3">
+															<h6>Size :</h6>
+															<div class="d-flex flex-wrap">
+																@php 
+																	// fallback to old comma-separated field if no per-size records yet
+																	$sizes = $sizeRecords->count() > 0 
+																		? $sizeRecords->pluck('size')->toArray()
+																		: explode(',',$product_detail->size);
+																@endphp
+																@foreach($sizes as $size)
+																	@php
+																		$stockForSize = $sizeRecords->count() > 0 
+																			? optional($sizeRecords->firstWhere('size',$size))->stock ?? 0
+																			: $product_detail->stock;
+																		$disabled = $stockForSize <= 0;
+																	@endphp
+																	<label class="mr-2 mb-2">
+																		<input type="radio" name="size" value="{{$size}}" {{ $disabled ? 'disabled' : '' }} required>
+																		<span class="badge {{$disabled ? 'badge-secondary' : 'badge-primary'}}">
+																			{{$size}} @if($disabled) (Out of stock) @else ({{$stockForSize}} in stock) @endif
+																		</span>
+																	</label>
+																@endforeach
+															</div>
+														</div>
+													@endif
+													<!--/ End Size -->
 													<div class="quantity">
 														<h6>Quantity :</h6>
 														<!-- Input Order -->
@@ -347,8 +366,8 @@
                                             @php 
                                                 $after_discount=($data->price-(($data->discount*$data->price)/100));
                                             @endphp
-                                            <span class="old">${{number_format($data->price,2)}}</span>
-                                            <span>${{number_format($after_discount,2)}}</span>
+                                            <span class="old">{{ Helper::currency($data->price) }}</span>
+                                            <span>{{ Helper::currency($after_discount) }}</span>
                                         </div>
                                       
                                     </div>
@@ -412,7 +431,7 @@
                                     <span><i class="fa fa-check-circle-o"></i> in stock</span>
                                 </div>
                             </div>
-                            <h3>$29.00</h3>
+							<h3>Rs 29.00</h3>
                             <div class="quickview-peragraph">
                                 <p>Lorem ipsum dolor sit amet, consectetur adipisicing elit. Mollitia iste laborum ad impedit pariatur esse optio tempora sint ullam autem deleniti nam in quos qui nemo ipsum numquam.</p>
                             </div>

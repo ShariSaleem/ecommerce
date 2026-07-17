@@ -4,6 +4,7 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
 use App\Models\Cart;
+use App\Models\ProductSize;
 class Product extends Model
 {
     protected $fillable=['title','slug','summary','description','cat_id','child_cat_id','price','brand_id','discount','status','photo','size','stock','is_featured','condition'];
@@ -24,7 +25,7 @@ class Product extends Model
         return $this->hasMany('App\Models\ProductReview','product_id','id')->with('user_info')->where('status','active')->orderBy('id','DESC');
     }
     public static function getProductBySlug($slug){
-        return Product::with(['cat_info','rel_prods','getReview'])->where('slug',$slug)->first();
+        return Product::with(['cat_info','rel_prods','getReview','sizes'])->where('slug',$slug)->first();
     }
     public static function countActiveProduct(){
         $data=Product::where('status','active')->count();
@@ -44,6 +45,18 @@ class Product extends Model
 
     public function brand(){
         return $this->hasOne(Brand::class,'id','brand_id');
+    }
+
+    public function sizes()
+    {
+        return $this->hasMany(ProductSize::class);
+    }
+
+    public function getSizeStock(string $size): int
+    {
+        $record = $this->sizes->firstWhere('size', $size);
+
+        return $record ? (int) $record->stock : 0;
     }
 
 }

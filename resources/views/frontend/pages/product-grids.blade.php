@@ -102,7 +102,10 @@
                                                 @php
                                                     $org=($product->price-($product->price*$product->discount)/100);
                                                 @endphp
-                                                <p class="price"><del class="text-muted">${{number_format($product->price,2)}}</del>   ${{number_format($org,2)}}  </p>
+                                                <p class="price">
+                                                    <del class="text-muted">{{ Helper::currency($product->price) }}</del>
+                                                    {{ Helper::currency($org) }}
+                                                </p>
 
                                             </div>
                                         </div>
@@ -192,8 +195,8 @@
                                                 @php
                                                     $after_discount=($product->price-($product->price*$product->discount)/100);
                                                 @endphp
-                                                <span>${{number_format($after_discount,2)}}</span>
-                                                <del style="padding-left:4%;">${{number_format($product->price,2)}}</del>
+                                                <span>{{ Helper::currency($after_discount) }}</span>
+                                                <del style="padding-left:4%;">{{ Helper::currency($product->price) }}</del>
                                             </div>
                                         </div>
                                     </div>
@@ -206,10 +209,12 @@
 
                         </div>
                         <div class="row">
-                            <div class="col-md-12 justify-content-center d-flex">
-                                {{$products->appends($_GET)->links()}}
+                            <div class="col-md-12">
+                                <div class="pagination-wrapper d-flex justify-content-center">
+                                    {{$products->appends($_GET)->links('vendor.pagination.frontend')}}
+                                </div>
                             </div>
-                          </div>
+                        </div>
 
                     </div>
                 </div>
@@ -285,49 +290,42 @@
                                             @php
                                                 $after_discount=($product->price-($product->price*$product->discount)/100);
                                             @endphp
-                                            <h3><small><del class="text-muted">${{number_format($product->price,2)}}</del></small>    ${{number_format($after_discount,2)}}  </h3>
+                                            <h3>
+                                                <small><del class="text-muted">{{ Helper::currency($product->price) }}</del></small>
+                                                {{ Helper::currency($after_discount) }}
+                                            </h3>
                                             <div class="quickview-peragraph">
                                                 <p>{!! html_entity_decode($product->summary) !!}</p>
                                             </div>
-                                            @if($product->size)
+                                            @php
+                                                $sizeRecords = $product->sizes ?? collect();
+                                            @endphp
+                                            @if($sizeRecords->count() > 0 || $product->size)
                                                 <div class="size">
                                                     <h4>Size</h4>
-                                                    <ul>
+                                                    <div class="d-flex flex-wrap">
                                                         @php
-                                                            $sizes=explode(',',$product->size);
-                                                            // dd($sizes);
+                                                            $sizes = $sizeRecords->count() > 0
+                                                                ? $sizeRecords->pluck('size')->toArray()
+                                                                : explode(',',$product->size);
                                                         @endphp
                                                         @foreach($sizes as $size)
-                                                        <li><a href="#" class="one">{{$size}}</a></li>
+                                                            @php
+                                                                $stockForSize = $sizeRecords->count() > 0
+                                                                    ? optional($sizeRecords->firstWhere('size',$size))->stock ?? 0
+                                                                    : $product->stock;
+                                                                $disabled = $stockForSize <= 0;
+                                                            @endphp
+                                                            <label class="mr-2 mb-2">
+                                                                <input type="radio" name="size" value="{{$size}}" class="d-none" {{ $disabled ? 'disabled' : '' }} required>
+                                                                <span class="badge {{$disabled ? 'badge-secondary' : 'badge-primary'}}">
+                                                                    {{$size}} @if($disabled) (Out of stock) @else ({{$stockForSize}} in stock) @endif
+                                                                </span>
+                                                            </label>
                                                         @endforeach
-                                                    </ul>
+                                                    </div>
                                                 </div>
                                             @endif
-                                            <div class="size">
-                                                <div class="row">
-                                                    <div class="col-lg-6 col-12">
-                                                        <h5 class="title">Size</h5>
-                                                        <select>
-                                                            @php
-                                                            $sizes=explode(',',$product->size);
-                                                            // dd($sizes);
-                                                            @endphp
-                                                            @foreach($sizes as $size)
-                                                                <option>{{$size}}</option>
-                                                            @endforeach
-                                                        </select>
-                                                    </div>
-                                                    {{-- <div class="col-lg-6 col-12">
-                                                        <h5 class="title">Color</h5>
-                                                        <select>
-                                                            <option selected="selected">orange</option>
-                                                            <option>purple</option>
-                                                            <option>black</option>
-                                                            <option>pink</option>
-                                                        </select>
-                                                    </div> --}}
-                                                </div>
-                                            </div>
                                             <form action="{{route('single-add-to-cart')}}" method="POST">
                                                 @csrf
                                                 <div class="quantity">
@@ -370,9 +368,6 @@
 @endsection
 @push('styles')
 <style>
-    .pagination{
-        display:inline-flex;
-    }
     .filter_button{
         /* height:20px; */
         text-align: center;

@@ -153,11 +153,3 @@
     </section>
     <!--/ End Blog Single -->
 @endsection
-@push('styles')
-    <style>
-        .pagination{
-            display:inline-flex;
-        }
-    </style>
-
-@endpush

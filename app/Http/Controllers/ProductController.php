@@ -51,7 +51,10 @@ class ProductController extends Controller
             'description'=>'string|nullable',
             'photo'=>'string|required',
             'size'=>'nullable',
-            'stock'=>"required|numeric",
+            'stock_s'=>"required|numeric|min:0",
+            'stock_m'=>"required|numeric|min:0",
+            'stock_l'=>"required|numeric|min:0",
+            'stock_xl'=>"required|numeric|min:0",
             'cat_id'=>'required|exists:categories,id',
             'brand_id'=>'nullable|exists:brands,id',
             'child_cat_id'=>'nullable|exists:categories,id',
@@ -79,8 +82,31 @@ class ProductController extends Controller
         }
         // return $size;
         // return $data;
+        $totalStock = (int) $request->input('stock_s', 0)
+                    + (int) $request->input('stock_m', 0)
+                    + (int) $request->input('stock_l', 0)
+                    + (int) $request->input('stock_xl', 0);
+        $data['stock'] = $totalStock;
+
         $status=Product::create($data);
         if($status){
+            // create or update per-size stock records
+            $status->sizes()->updateOrCreate(
+                ['size' => 'S'],
+                ['stock' => (int) $request->input('stock_s', 0)]
+            );
+            $status->sizes()->updateOrCreate(
+                ['size' => 'M'],
+                ['stock' => (int) $request->input('stock_m', 0)]
+            );
+            $status->sizes()->updateOrCreate(
+                ['size' => 'L'],
+                ['stock' => (int) $request->input('stock_l', 0)]
+            );
+            $status->sizes()->updateOrCreate(
+                ['size' => 'XL'],
+                ['stock' => (int) $request->input('stock_xl', 0)]
+            );
             request()->session()->flash('success','Product Successfully added');
         }
         else{
@@ -135,7 +161,10 @@ class ProductController extends Controller
             'description'=>'string|nullable',
             'photo'=>'string|required',
             'size'=>'nullable',
-            'stock'=>"required|numeric",
+            'stock_s'=>"required|numeric|min:0",
+            'stock_m'=>"required|numeric|min:0",
+            'stock_l'=>"required|numeric|min:0",
+            'stock_xl'=>"required|numeric|min:0",
             'cat_id'=>'required|exists:categories,id',
             'child_cat_id'=>'nullable|exists:categories,id',
             'is_featured'=>'sometimes|in:1',
@@ -155,9 +184,31 @@ class ProductController extends Controller
         else{
             $data['size']='';
         }
+        $totalStock = (int) $request->input('stock_s', 0)
+                    + (int) $request->input('stock_m', 0)
+                    + (int) $request->input('stock_l', 0)
+                    + (int) $request->input('stock_xl', 0);
+        $data['stock'] = $totalStock;
+
         // return $data;
         $status=$product->fill($data)->save();
         if($status){
+            $product->sizes()->updateOrCreate(
+                ['size' => 'S'],
+                ['stock' => (int) $request->input('stock_s', 0)]
+            );
+            $product->sizes()->updateOrCreate(
+                ['size' => 'M'],
+                ['stock' => (int) $request->input('stock_m', 0)]
+            );
+            $product->sizes()->updateOrCreate(
+                ['size' => 'L'],
+                ['stock' => (int) $request->input('stock_l', 0)]
+            );
+            $product->sizes()->updateOrCreate(
+                ['size' => 'XL'],
+                ['stock' => (int) $request->input('stock_xl', 0)]
+            );
             request()->session()->flash('success','Product Successfully updated');
         }
         else{

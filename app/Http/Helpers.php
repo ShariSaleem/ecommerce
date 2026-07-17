@@ -82,14 +82,17 @@ class Helper{
     }
     // Cart Count
     public static function cartCount($user_id=''){
-       
         if(Auth::check()){
             if($user_id=="") $user_id=auth()->user()->id;
             return Cart::where('user_id',$user_id)->where('order_id',null)->sum('quantity');
         }
-        else{
-            return 0;
+
+        $cart = session('cart', []);
+        $count = 0;
+        foreach ($cart as $item) {
+            $count += (int) ($item['quantity'] ?? 0);
         }
+        return $count;
     }
     // relationship cart with product
     public function product(){
@@ -101,9 +104,9 @@ class Helper{
             if($user_id=="") $user_id=auth()->user()->id;
             return Cart::with('product')->where('user_id',$user_id)->where('order_id',null)->get();
         }
-        else{
-            return 0;
-        }
+
+        // guest cart from session
+        return session('cart', []);
     }
     // Total amount cart
     public static function totalCartPrice($user_id=''){
@@ -111,9 +114,13 @@ class Helper{
             if($user_id=="") $user_id=auth()->user()->id;
             return Cart::where('user_id',$user_id)->where('order_id',null)->sum('amount');
         }
-        else{
-            return 0;
+
+        $cart = session('cart', []);
+        $total = 0;
+        foreach ($cart as $item) {
+            $total += (float) ($item['amount'] ?? 0);
         }
+        return $total;
     }
     // Wishlist Count
     public static function wishlistCount($user_id=''){
@@ -172,6 +179,11 @@ class Helper{
 
     public static function shipping(){
         return Shipping::orderBy('id','DESC')->get();
+    }
+
+    public static function currency($amount)
+    {
+        return 'Rs ' . number_format((float) $amount, 2, '.', '');
     }
 }
 

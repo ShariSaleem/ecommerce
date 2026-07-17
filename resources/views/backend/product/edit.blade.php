@@ -78,20 +78,51 @@
           @enderror
         </div>
         <div class="form-group">
-          <label for="size">Size</label>
-          <select name="size[]" class="form-control selectpicker"  multiple data-live-search="true">
+          <label for="size">Available Sizes</label>
+          <select name="size[]" class="form-control selectpicker" multiple data-live-search="true">
               <option value="">--Select any size--</option>
-              @foreach($items as $item)              
-                @php 
-                $data=explode(',',$item->size);
-                // dd($data);
-                @endphp
-              <option value="S"  @if( in_array( "S",$data ) ) selected @endif>Small</option>
-              <option value="M"  @if( in_array( "M",$data ) ) selected @endif>Medium</option>
-              <option value="L"  @if( in_array( "L",$data ) ) selected @endif>Large</option>
-              <option value="XL"  @if( in_array( "XL",$data ) ) selected @endif>Extra Large</option>
-              @endforeach
+              @php 
+                $selected_sizes = $product->size ? explode(',',$product->size) : [];
+              @endphp
+              <option value="S"  @if( in_array( "S",$selected_sizes ) ) selected @endif>Small</option>
+              <option value="M"  @if( in_array( "M",$selected_sizes ) ) selected @endif>Medium</option>
+              <option value="L"  @if( in_array( "L",$selected_sizes ) ) selected @endif>Large</option>
+              <option value="XL" @if( in_array( "XL",$selected_sizes ) ) selected @endif>Extra Large</option>
           </select>
+        </div>
+
+        @php
+          $sizeStocks = $product->sizes->keyBy('size');
+        @endphp
+        <div class="form-row">
+          <div class="form-group col-md-3">
+            <label for="stock_s">Small (S) Stock <span class="text-danger">*</span></label>
+            <input id="stock_s" type="number" name="stock_s" min="0" step="1" value="{{ old('stock_s', optional($sizeStocks->get('S'))->stock ?? 0) }}" class="form-control" required>
+            @error('stock_s')
+            <span class="text-danger">{{$message}}</span>
+            @enderror
+          </div>
+          <div class="form-group col-md-3">
+            <label for="stock_m">Medium (M) Stock <span class="text-danger">*</span></label>
+            <input id="stock_m" type="number" name="stock_m" min="0" step="1" value="{{ old('stock_m', optional($sizeStocks->get('M'))->stock ?? 0) }}" class="form-control" required>
+            @error('stock_m')
+            <span class="text-danger">{{$message}}</span>
+            @enderror
+          </div>
+          <div class="form-group col-md-3">
+            <label for="stock_l">Large (L) Stock <span class="text-danger">*</span></label>
+            <input id="stock_l" type="number" name="stock_l" min="0" step="1" value="{{ old('stock_l', optional($sizeStocks->get('L'))->stock ?? 0) }}" class="form-control" required>
+            @error('stock_l')
+            <span class="text-danger">{{$message}}</span>
+            @enderror
+          </div>
+          <div class="form-group col-md-3">
+            <label for="stock_xl">Extra Large (XL) Stock <span class="text-danger">*</span></label>
+            <input id="stock_xl" type="number" name="stock_xl" min="0" step="1" value="{{ old('stock_xl', optional($sizeStocks->get('XL'))->stock ?? 0) }}" class="form-control" required>
+            @error('stock_xl')
+            <span class="text-danger">{{$message}}</span>
+            @enderror
+          </div>
         </div>
         <div class="form-group">
           <label for="brand_id">Brand</label>
@@ -113,13 +144,6 @@
           </select>
         </div>
 
-        <div class="form-group">
-          <label for="stock">Quantity <span class="text-danger">*</span></label>
-          <input id="quantity" type="number" name="stock" min="0" placeholder="Enter quantity"  value="{{$product->stock}}" class="form-control">
-          @error('stock')
-          <span class="text-danger">{{$message}}</span>
-          @enderror
-        </div>
         <div class="form-group">
           <label for="inputPhoto" class="col-form-label">Photo <span class="text-danger">*</span></label>
           <div class="input-group">

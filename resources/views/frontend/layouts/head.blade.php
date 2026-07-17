@@ -36,6 +36,68 @@
 <link rel="stylesheet" href="{{asset('frontend/css/reset.css')}}">
 <link rel="stylesheet" href="{{asset('frontend/css/style.css')}}">
 <link rel="stylesheet" href="{{asset('frontend/css/responsive.css')}}">
+<style>
+    /* Global frontend pagination styling */
+    .pagination-wrapper .pagination {
+        font-size: 12px;
+        display: flex;
+        justify-content: center;
+        align-items: center;
+        margin: 20px 0;
+    }
+
+    .pagination-wrapper .pagination li {
+        margin: 0 2px;
+    }
+
+    .pagination-wrapper .pagination li a,
+    .pagination-wrapper .pagination li span {
+        padding: 4px 10px;
+        border-radius: 3px;
+        border: 1px solid #ddd;
+        color: #333;
+    }
+
+    .pagination-wrapper .pagination li a:hover {
+        background: #f5f5f5;
+        text-decoration: none;
+    }
+
+    .pagination-wrapper .pagination .page-item.active .page-link {
+        background: #F7941D;
+        border-color: #F7941D;
+        color: #fff;
+    }
+
+    /* Make Prev/Next compact arrow buttons */
+    .pagination-wrapper .pagination .page-item:first-child .page-link,
+    .pagination-wrapper .pagination .page-item:last-child .page-link {
+        font-size: 0;
+        width: 26px;
+        text-align: center;
+        padding: 4px 0;
+    }
+
+    .pagination-wrapper .pagination .page-item:first-child .page-link::before {
+        content: '«';
+        font-size: 14px;
+    }
+
+    .pagination-wrapper .pagination .page-item:last-child .page-link::before {
+        content: '»';
+        font-size: 14px;
+    }
+
+    /* Make any carousel nav arrows smaller and consistent */
+    .owl-carousel .owl-nav button.owl-prev,
+    .owl-carousel .owl-nav button.owl-next {
+        width: 30px;
+        height: 30px;
+        line-height: 30px !important;
+        font-size: 18px !important;
+        border-radius: 50%;
+    }
+</style>
 <script type='text/javascript' src='https://platform-api.sharethis.com/js/sharethis.js#property=5f2e5abf393162001291e431&product=inline-share-buttons' async='async'></script>
 <style>
     /* Multilevel dropdown */
