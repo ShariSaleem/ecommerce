@@ -76,21 +76,17 @@
 												</div>
 												<!--/ End Input Order -->
 											</td>
-											<td class="total-amount cart_single_price" data-title="Total"><span class="money">{{ Helper::currency($isGuestCart ? $cart['amount'] : $cart['amount']) }}</span></td>
+											<td class="total-amount cart_single_price" data-title="Total"><span class="money" data-unit-price="{{ (float) ($isGuestCart ? $cart['price'] : $cart->price) }}">{{ Helper::currency($isGuestCart ? $cart['amount'] : $cart->amount) }}</span></td>
 
 											<td class="action" data-title="Remove"><a href="{{route('cart-delete',$isGuestCart ? $key : $cart->id)}}"><i class="ti-trash remove-icon"></i></a></td>
 										</tr>
 									@endforeach
-									<track>
-										<td></td>
-										<td></td>
-										<td></td>
-										<td></td>
-										<td></td>
-										<td class="float-right">
-											<button class="btn float-right" type="submit">Update</button>
+									<tr>
+										<td colspan="5"></td>
+										<td colspan="2" class="text-right">
+											<button class="btn" type="submit">Update Cart</button>
 										</td>
-									</track>
+									</tr>
 								@else
 										<tr>
 											<td class="text-center">
@@ -144,9 +140,9 @@
 											}
 										@endphp
 										@if(session()->has('coupon'))
-											<li class="last" id="order_total_price">You Pay<span>{{ Helper::currency($total_amount + 300) }}</span></li>
+											<li class="last" id="order_total_price">You Pay<span>{{ Helper::currency($total_amount + (float) config('shop.shipping', 0)) }}</span></li>
 										@else
-											<li class="last" id="order_total_price">You Pay<span>Rs{{number_format($total_amount,2)}}</span></li>
+											<li class="last" id="order_total_price">You Pay<span>{{ Helper::currency($total_amount + (float) config('shop.shipping', 0)) }}</span></li>
 										@endif
 									</ul>
 									<div class="button5">
@@ -263,18 +259,52 @@
 	<script>
 		$(document).ready(function() { $("select.select2").select2(); });
   		$('select.nice-select').niceSelect();
-	</script>
-	<script>
-		$(document).ready(function(){
-			$('.shipping select[name=shipping]').change(function(){
-				let cost = parseFloat( $(this).find('option:selected').data('price') ) || 0;
-				let subtotal = parseFloat( $('.order_subtotal').data('price') );
-				let coupon = parseFloat( $('.coupon_price').data('price') ) || 0;
-				$('#order_total_price span').text('Rs '+(subtotal + cost-coupon).toFixed(2));
+
+		// Live cart total recalculation
+		(function () {
+			var currencySymbol = @json(trim(config('shop.currency', 'Rs')));
+			var shipping = parseFloat(@json((float) config('shop.shipping', 0)));
+			var coupon = parseFloat(@json(session('coupon') ? (float) session('coupon')['value'] : 0));
+
+			function formatMoney(n) {
+				return currencySymbol + ' ' + (Math.round(n * 100) / 100).toFixed(2);
+			}
+
+			function recompute() {
+				var subtotal = 0;
+				$('input[name^="quant["]').each(function () {
+					var qty = parseInt($(this).val(), 10) || 0;
+					if (qty < 1) qty = 0;
+					var unit = parseFloat($(this).closest('tr').find('.cart_single_price .money').data('unit-price')) || 0;
+					var line = unit * qty;
+					subtotal += line;
+					$(this).closest('tr').find('.cart_single_price .money').text(formatMoney(line));
+				});
+
+				$('.order_subtotal').attr('data-price', subtotal);
+				$('.order_subtotal span').text(formatMoney(subtotal));
+				$('#order_total_price span').text(formatMoney(subtotal + shipping - coupon));
+			}
+
+			$(document).on('input change', 'input.input-number', recompute);
+
+			// Hijack the +/- buttons that already exist on the page (theme uses .btn-number)
+			$(document).on('click', '.btn-number', function (e) {
+				var field = $(this).data('field');
+				var input = $('input[name="' + field + '"]');
+				if (!input.length) return;
+				var min = parseInt(input.data('min'), 10) || 1;
+				var max = parseInt(input.data('max'), 10) || 1000;
+				var current = parseInt(input.val(), 10);
+				if (isNaN(current)) current = min;
+				var type = $(this).data('type');
+				if (type === 'minus') {
+					if (current > min) input.val(current - 1).trigger('change');
+				} else if (type === 'plus') {
+					if (current < max) input.val(current + 1).trigger('change');
+				}
 			});
-
-		});
-
+		})();
 	</script>
 
 @endpush

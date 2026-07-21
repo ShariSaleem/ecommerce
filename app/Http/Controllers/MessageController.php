@@ -40,17 +40,29 @@ class MessageController extends Controller
      */
     public function store(Request $request)
     {
-        $this->validate($request,[
-            'name'=>'string|required|min:2',
-            'email'=>'email|required',
-            'message'=>'required|min:20|max:200',
-            'subject'=>'string|required',
-            'phone'=>'numeric|required'
-        ]);
-        // return $request->all();
+        try {
+            $this->validate($request,[
+                'name'=>'string|required|min:2|max:120',
+                'email'=>'required|email|max:191',
+                'message'=>'required|string|min:5|max:2000',
+                'subject'=>'string|required|max:191',
+                'phone'=>['required','string','min:7','max:20','regex:/^[0-9+()\-\s]+$/'],
+            ]);
+        } catch (\Illuminate\Validation\ValidationException $e) {
+            return response()->json([
+                'status' => false,
+                'msg'    => 'Please check the form for errors.',
+                'errors' => $e->errors(),
+            ], 422);
+        }
 
-        $message=Message::create($request->all());
-            // return $message;
+        try {
+            $message = Message::create($request->only(['name','email','message','subject','phone']));
+        } catch (\Throwable $e) {
+            \Illuminate\Support\Facades\Log::error('Message save failed: '.$e->getMessage());
+            return response()->json(['status'=>false,'msg'=>'Could not save your message. Please try again.'], 500);
+        }
+
         $data=array();
         $data['url']=route('message.show',$message->id);
         $data['date']=$message->created_at->format('F d, Y h:i A');
@@ -59,10 +71,13 @@ class MessageController extends Controller
         $data['phone']=$message->phone;
         $data['message']=$message->message;
         $data['subject']=$message->subject;
-        $data['photo']=Auth()->user()->photo;
-        // return $data;    
-        event(new MessageSent($data));
-        exit();
+        $data['photo']=Auth()->user()->photo ?? null;
+        try {
+            event(new MessageSent($data));
+        } catch (\Throwable $e) {
+            \Illuminate\Support\Facades\Log::warning('MessageSent event failed: '.$e->getMessage());
+        }
+        return response()->json(['status'=>true,'msg'=>'Your message has been sent.']);
     }
 
     /**

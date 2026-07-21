@@ -7,12 +7,8 @@
                     <!-- Top Left -->
                     <div class="top-left">
                         <ul class="list-main">
-                            @php
-                                $settings=DB::table('settings')->get();
-                                
-                            @endphp
-                            <li><i class="ti-headphone-alt"></i>@foreach($settings as $data) {{$data->phone}} @endforeach</li>
-                            <li><i class="ti-email"></i> @foreach($settings as $data) {{$data->email}} @endforeach</li>
+                            <li><i class="ti-headphone-alt"></i><a href="{{ Helper::telLink() }}">{{ Helper::shopPhone() }}</a></li>
+                            <li><i class="ti-email"></i> <a href="mailto:{{ config('shop.email') }}">{{ config('shop.email') }}</a></li>
                         </ul>
                     </div>
                     <!--/ End Top Left -->
@@ -48,10 +44,7 @@
                 <div class="col-lg-2 col-md-2 col-12">
                     <!-- Logo -->
                     <div class="logo">
-                        @php
-                            $settings=DB::table('settings')->get();
-                        @endphp                    
-                        <a href="{{route('home')}}"><img src="@foreach($settings as $data) {{$data->logo}} @endforeach" alt="logo"></a>
+                        <a href="{{route('home')}}"><img src="{{ \App\Models\Settings::value('logo') }}" alt="logo"></a>
                     </div>
                     <!--/ End Logo -->
                     <!-- Search Form -->

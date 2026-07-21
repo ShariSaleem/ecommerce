@@ -40,9 +40,18 @@ class HomeController extends Controller
     }
 
     public function profileUpdate(Request $request,$id){
-        // return $request->all();
+        $request->validate([
+            'name'  => 'required|string|max:120',
+            'email' => 'required|email|max:191|unique:users,email,'.$id,
+            'phone' => 'nullable|string|max:20',
+            'address' => 'nullable|string|max:255',
+        ]);
         $user=User::findOrFail($id);
-        $data=$request->all();
+        if ($user->id !== auth()->user()->id) {
+            request()->session()->flash('error','You can only update your own profile.');
+            return redirect()->back();
+        }
+        $data=$request->only(['name','email','phone','address']);
         $status=$user->fill($data)->save();
         if($status){
             request()->session()->flash('success','Successfully updated your profile');
@@ -60,7 +69,7 @@ class HomeController extends Controller
     }
     public function userOrderDelete($id)
     {
-        $order=Order::find($id);
+        $order=Order::where('id',$id)->where('user_id',auth()->user()->id)->first();
         if($order){
            if($order->status=="process" || $order->status=='delivered' || $order->status=='cancel'){
                 return redirect()->back()->with('error','You can not delete this order now');

@@ -41,17 +41,23 @@ class ProductReviewController extends Controller
     public function store(Request $request)
     {
         $this->validate($request,[
-            'rate'=>'required|numeric|min:1'
+            'rate'   => 'required|integer|min:1|max:5',
+            'review' => 'nullable|string|max:2000',
+            'slug'   => 'required|string',
         ]);
         $product_info=Product::getProductBySlug($request->slug);
-        //  return $product_info;
-        // return $request->all();
-        $data=$request->all();
-        $data['product_id']=$product_info->id;
-        $data['user_id']=$request->user()->id;
-        $data['status']='active';
-        // dd($data);
-        $status=ProductReview::create($data);
+        if (!$product_info) {
+            request()->session()->flash('error','Product not found.');
+            return redirect()->back();
+        }
+        $data = [
+            'rate'       => (int) $request->input('rate'),
+            'review'     => (string) $request->input('review', ''),
+            'product_id' => $product_info->id,
+            'user_id'    => $request->user()->id,
+            'status'     => 'active',
+        ];
+        $status = ProductReview::create($data);
 
         $user=User::where('role','admin')->get();
         $details=[

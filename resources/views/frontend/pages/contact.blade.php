@@ -26,9 +26,6 @@
 						<div class="col-lg-8 col-12">
 							<div class="form-main">
 								<div class="title">
-									@php
-										$settings=DB::table('settings')->get();
-									@endphp
 									<h4>Get in touch</h4>
 									<h3>Write us a message @auth @else<span style="font-size:12px;" class="text-danger">[You need to login first]</span>@endauth</h3>
 								</div>
@@ -80,21 +77,28 @@
 									<i class="fa fa-phone"></i>
 									<h4 class="title">Call us Now:</h4>
 									<ul>
-										<li>@foreach($settings as $data) {{$data->phone}} @endforeach</li>
+										<li><a href="{{ Helper::telLink() }}">{{ Helper::shopPhone() }}</a></li>
 									</ul>
 								</div>
 								<div class="single-info">
 									<i class="fa fa-envelope-open"></i>
 									<h4 class="title">Email:</h4>
 									<ul>
-										<li><a href="mailto:info@yourwebsite.com">@foreach($settings as $data) {{$data->email}} @endforeach</a></li>
+										<li><a href="mailto:{{ config('shop.email') }}">{{ config('shop.email') }}</a></li>
 									</ul>
 								</div>
 								<div class="single-info">
 									<i class="fa fa-location-arrow"></i>
 									<h4 class="title">Our Address:</h4>
 									<ul>
-										<li>@foreach($settings as $data) {{$data->address}} @endforeach</li>
+										<li>{{ Helper::shopAddress() }}</li>
+									</ul>
+								</div>
+								<div class="single-info">
+									<i class="fa fa-whatsapp"></i>
+									<h4 class="title">WhatsApp:</h4>
+									<ul>
+										<li><a href="{{ Helper::whatsappLink('Hi! I would like to know more about your products.') }}" target="_blank" rel="noopener">{{ Helper::shopWhatsapp() }}</a></li>
 									</ul>
 								</div>
 							</div>
@@ -108,7 +112,7 @@
 	<!-- Map Section -->
 	<div class="map-section">
 		<div id="myMap">
-			<iframe src="https://www.google.com/maps/embed?pb=!1m14!1m12!1m3!1d14130.857353934944!2d85.36529494999999!3d27.6952226!2m3!1f0!2f0!3f0!3m2!1i1024!2i768!4f13.1!5e0!3m2!1sne!2snp!4v1595323330171!5m2!1sne!2snp" width="100%" height="100%" frameborder="0" style="border:0;" allowfullscreen="" aria-hidden="false" tabindex="0"></iframe>
+			<iframe src="{{ Helper::shopMapEmbedUrl() }}" width="100%" height="450" frameborder="0" style="border:0;" allowfullscreen="" loading="lazy" referrerpolicy="no-referrer-when-downgrade" tabindex="0"></iframe>
 		</div>
 	</div>
 	<!--/ End Map Section -->

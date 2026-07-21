@@ -13,6 +13,11 @@ use Helper;
 use Illuminate\Support\Str;
 use App\Notifications\StatusNotification;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Mail;
+use App\Mail\OrderPlaced;
+use App\Mail\OrderStatusChanged;
 
 class OrderController extends Controller
 {
@@ -46,16 +51,17 @@ class OrderController extends Controller
     public function store(Request $request)
     {
         $this->validate($request,[
-            'first_name'=>'string|required',
-            'last_name'=>'string|required',
-            'address1'=>'string|required',
-            'address2'=>'string|nullable',
-            'coupon'=>'nullable|numeric',
-            'phone'=>'numeric|required',
-            'post_code'=>'string|nullable',
-            'email'=>'string|required'
+            'first_name'    => 'string|required|max:120',
+            'last_name'     => 'string|required|max:120',
+            'address1'      => 'string|required|max:255',
+            'address2'      => 'string|nullable|max:255',
+            'country'       => 'string|nullable|max:120',
+            'coupon'        => 'nullable|numeric',
+            'phone'         => ['required','string','min:7','max:20','regex:/^[0-9+()\-\s]+$/'],
+            'post_code'     => 'string|nullable|max:20',
+            'email'         => 'required|email|max:191',
+            'payment_method'=> 'required|in:cod,jazzcash,easypaisa',
         ]);
-        // return $request->all();
 
         // If user is logged in, ensure they actually have items in cart
         if (Auth::check()) {
@@ -63,110 +69,171 @@ class OrderController extends Controller
                 request()->session()->flash('error','Cart is Empty !');
                 return back();
             }
-        }
-        // $cart=Cart::get();
-        // // return $cart;
-        // $cart_index='ORD-'.strtoupper(uniqid());
-        // $sub_total=0;
-        // foreach($cart as $cart_item){
-        //     $sub_total+=$cart_item['amount'];
-        //     $data=array(
-        //         'cart_id'=>$cart_index,
-        //         'user_id'=>$request->user()->id,
-        //         'product_id'=>$cart_item['id'],
-        //         'quantity'=>$cart_item['quantity'],
-        //         'amount'=>$cart_item['amount'],
-        //         'status'=>'new',
-        //         'price'=>$cart_item['price'],
-        //     );
-
-        //     $cart=new Cart();
-        //     $cart->fill($data);
-        //     $cart->save();
-        // }
-
-        // $total_prod=0;
-        // if(session('cart')){
-        //         foreach(session('cart') as $cart_items){
-        //             $total_prod+=$cart_items['quantity'];
-        //         }
-        // }
-
-        $order=new Order();
-        $order_data=$request->all();
-        $order_data['order_number']='ORD-'.strtoupper(Str::random(10));
-        // user_id is optional: set only if logged in
-        $order_data['user_id']=Auth::id();
-        // fixed shipping cost across Pakistan
-        $order_data['shipping_id'] = null;
-        $order_data['sub_total'] = Helper::totalCartPrice();
-        $order_data['quantity'] = Helper::cartCount();
-
-        $shippingCost = 300;
-
-        if(session('coupon')){
-            $order_data['coupon'] = session('coupon')['value'];
-            $order_data['total_amount'] = Helper::totalCartPrice() + $shippingCost - session('coupon')['value'];
         } else {
-            $order_data['total_amount'] = Helper::totalCartPrice() + $shippingCost;
-        }
-        // return $order_data['total_amount'];
-        $order_data['status']="new";
-        // only allow methods that match DB enum (cod, jazzcash, easypaisa)
-        $method = $request->input('payment_method');
-        if (!in_array($method, ['cod','jazzcash','easypaisa'])) {
-            return back()->with('error','Please select a valid payment method.');
-        }
-        $order_data['payment_method'] = $method;
-        $order_data['payment_status'] = 'Unpaid';
-        $order->fill($order_data);
-        $status=$order->save();
-
-        // For logged-in users, attach carts and decrease stock;
-        // for guests, just create the order record (no cart rows).
-        if (Auth::check()) {
-            Cart::where('user_id', Auth::id())
-                ->where('order_id', null)
-                ->update(['order_id' => $order->id]);
-
-            $order->load('cart.product.sizes');
-            foreach ($order->cart as $cart) {
-                $product = $cart->product;
-                if (!$product) {
-                    continue;
-                }
-
-                if ($cart->size) {
-                    $sizeRow = $product->sizes()->where('size', $cart->size)->first();
-                    if ($sizeRow) {
-                        $sizeRow->stock = max(0, $sizeRow->stock - $cart->quantity);
-                        $sizeRow->save();
-                    }
-                    // keep total product stock in sync with per-size stocks
-                    $product->stock = $product->sizes()->sum('stock');
-                    $product->save();
-                } else {
-                    $product->stock = max(0, $product->stock - $cart->quantity);
-                    $product->save();
-                }
+            if (!session('cart') || count(session('cart')) === 0) {
+                request()->session()->flash('error','Cart is Empty !');
+                return back();
             }
         }
 
-        if($order)
-        $users=User::where('role','admin')->first();
-        $details=[
-            'title'=>'New order created',
-            'actionURL'=>route('order.show',$order->id),
-            'fas'=>'fa-file-alt'
-        ];
-        Notification::send($users, new StatusNotification($details));
+        $shippingCost = (float) config('shop.shipping', 0);
+
+        $order = new Order();
+        $order_data = $request->only([
+            'first_name','last_name','address1','address2','country','post_code','phone','email','payment_method',
+        ]);
+        $order_data['order_number']  = 'ORD-'.strtoupper(Str::random(10));
+        $order_data['user_id']       = Auth::id();
+        $order_data['shipping_id']   = null;
+        $order_data['delivery_charge']= $shippingCost;
+        $order_data['sub_total']     = (float) Helper::totalCartPrice();
+        $order_data['quantity']      = (int)  Helper::cartCount();
+
+        if (session('coupon')) {
+            $order_data['coupon']       = (float) session('coupon')['value'];
+            $order_data['total_amount'] = (float) ($order_data['sub_total'] + $shippingCost - $order_data['coupon']);
+        } else {
+            $order_data['total_amount'] = (float) ($order_data['sub_total'] + $shippingCost);
+        }
+        $order_data['status']         = 'new';
+        $order_data['payment_status'] = 'Unpaid';
+        $order->fill($order_data);
+
+        try {
+            DB::transaction(function () use ($order, $request) {
+                $order->save();
+
+                // For logged-in users, link DB cart rows to this order then decrement
+                if (Auth::check()) {
+                    Cart::where('user_id', Auth::id())
+                        ->where('order_id', null)
+                        ->update(['order_id' => $order->id]);
+
+                    $order->load('cart.product.sizes');
+                    foreach ($order->cart as $line) {
+                        $this->decrementStockForLine($line);
+                    }
+                } else {
+                    // For guest orders, persist session cart to the DB then decrement
+                    $sessionCart = session('cart', []);
+                    foreach ($sessionCart as $line) {
+                        $product = Product::find($line['product_id'] ?? null);
+                        if (!$product) {
+                            continue;
+                        }
+                        $cartRow = new Cart();
+                        $cartRow->order_id   = $order->id;
+                        $cartRow->product_id = $product->id;
+                        $cartRow->size       = $line['size'] ?? null;
+                        $cartRow->price      = (float) ($line['price'] ?? $product->price);
+                        $cartRow->quantity   = (int) ($line['quantity'] ?? 0);
+                        $cartRow->amount     = (float) ($line['amount'] ?? $cartRow->price * $cartRow->quantity);
+                        $cartRow->status     = 'new';
+                        $cartRow->save();
+
+                        $this->decrementStockForLine((object) [
+                            'product'  => $product,
+                            'size'     => $line['size'] ?? null,
+                            'quantity' => $line['quantity'] ?? 0,
+                        ]);
+                    }
+                }
+            });
+        } catch (\Throwable $e) {
+            Log::error('Order creation failed: '.$e->getMessage());
+            request()->session()->flash('error','Could not place your order. Please try again.');
+            return back()->withInput();
+        }
+
+        // Admin in-app notification
+        $admin = User::where('role','admin')->first();
+        if ($admin) {
+            $details = [
+                'title'     => 'New order placed ('.$order->order_number.')',
+                'actionURL' => route('order.show', $order->id),
+                'fas'       => 'fa-file-alt',
+            ];
+            Notification::send($admin, new StatusNotification($details));
+        }
+
+        // Send order confirmation email to user + admin (log driver)
+        $this->sendOrderPlacedEmails($order);
+
+        // Flash a WhatsApp click-to-chat link for the buyer to message the admin
+        $message = "Hi, I just placed order ".$order->order_number." (".Helper::currency($order->total_amount)."). Please confirm.";
+        session()->flash('whatsapp_link', Helper::whatsappLink($message));
+
         // clear cart & coupon after order
         session()->forget('cart');
         session()->forget('coupon');
 
-        // dd($users);        
-        request()->session()->flash('success','Your product successfully placed in order');
+        request()->session()->flash('success','Your order '.$order->order_number.' has been placed successfully.');
         return redirect()->route('home');
+    }
+
+    private function decrementStockForLine($line): void
+    {
+        $product = $line->product ?? null;
+        if (!$product) {
+            return;
+        }
+        $qty = (int) ($line->quantity ?? 0);
+        if ($qty < 1) {
+            return;
+        }
+        if (!empty($line->size)) {
+            $sizeRow = $product->sizes()->where('size', $line->size)->first();
+            if ($sizeRow) {
+                $sizeRow->stock = max(0, (int) $sizeRow->stock - $qty);
+                $sizeRow->save();
+            }
+            $product->stock = (int) $product->sizes()->sum('stock');
+            $product->save();
+        } else {
+            $product->stock = max(0, (int) $product->stock - $qty);
+            $product->save();
+        }
+    }
+
+    private function sendOrderPlacedEmails(Order $order): void
+    {
+        try {
+            $adminEmail = config('shop.email');
+            $userEmail  = $order->email;
+
+            $payload = ['order' => $order->loadMissing('cart.product')];
+
+            if (filter_var($userEmail, FILTER_VALIDATE_EMAIL)) {
+                Mail::to($userEmail)->send(new OrderPlaced($payload));
+            }
+            if ($adminEmail && filter_var($adminEmail, FILTER_VALIDATE_EMAIL) && $adminEmail !== $userEmail) {
+                Mail::to($adminEmail)->send(new OrderPlaced($payload));
+            }
+        } catch (\Throwable $e) {
+            Log::warning('Order email send failed: '.$e->getMessage());
+        }
+    }
+
+    private function sendOrderStatusEmails(Order $order, ?string $previousStatus = null): void
+    {
+        try {
+            $adminEmail = config('shop.email');
+            $userEmail  = $order->email;
+
+            $payload = [
+                'order'  => $order->loadMissing('cart.product'),
+                'previous_status' => $previousStatus,
+            ];
+
+            if (filter_var($userEmail, FILTER_VALIDATE_EMAIL)) {
+                Mail::to($userEmail)->send(new OrderStatusChanged($payload));
+            }
+            if ($adminEmail && filter_var($adminEmail, FILTER_VALIDATE_EMAIL) && $adminEmail !== $userEmail) {
+                Mail::to($adminEmail)->send(new OrderStatusChanged($payload));
+            }
+        } catch (\Throwable $e) {
+            Log::warning('Order status email send failed: '.$e->getMessage());
+        }
     }
 
     /**
@@ -203,19 +270,58 @@ class OrderController extends Controller
      */
     public function update(Request $request, $id)
     {
-        $order=Order::find($id);
         $this->validate($request,[
             'status'=>'required|in:new,process,delivered,cancel'
         ]);
-        $data=$request->all();
-        // stock already decreased at order creation time
-        $status=$order->fill($data)->save();
-        if($status){
-            request()->session()->flash('success','Successfully updated order');
+
+        $order = Order::find($id);
+        if (!$order) {
+            request()->session()->flash('error','Order not found');
+            return redirect()->route('order.index');
         }
-        else{
-            request()->session()->flash('error','Error while updating order');
+
+        $previousStatus = $order->status;
+        $newStatus      = $request->input('status');
+
+        // Restore per-size / aggregate stock when transitioning INTO 'cancel' from a non-cancel state
+        $shouldRestore = ($newStatus === 'cancel') && ($previousStatus !== 'cancel');
+
+        try {
+            DB::transaction(function () use ($order, $newStatus, $shouldRestore) {
+                if ($shouldRestore) {
+                    $order->load('cart.product.sizes');
+                    foreach ($order->cart as $line) {
+                        $product = $line->product;
+                        if (!$product) {
+                            continue;
+                        }
+                        if ($line->size) {
+                            $sizeRow = $product->sizes()->where('size', $line->size)->first();
+                            if ($sizeRow) {
+                                $sizeRow->stock = (int) $sizeRow->stock + (int) $line->quantity;
+                                $sizeRow->save();
+                            }
+                            $product->stock = (int) $product->sizes()->sum('stock');
+                            $product->save();
+                        } else {
+                            $product->stock = (int) $product->stock + (int) $line->quantity;
+                            $product->save();
+                        }
+                    }
+                }
+
+                $order->status = $newStatus;
+                $order->save();
+            });
+        } catch (\Throwable $e) {
+            Log::error('Order update failed: '.$e->getMessage());
+            request()->session()->flash('error','Could not update order. Please try again.');
+            return back();
         }
+
+        $this->sendOrderStatusEmails($order, $previousStatus);
+
+        request()->session()->flash('success','Successfully updated order');
         return redirect()->route('order.index');
     }
 

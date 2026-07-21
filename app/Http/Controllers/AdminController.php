@@ -63,6 +63,7 @@ class AdminController extends Controller
             'address'=>'required|string',
             'email'=>'required|email',
             'phone'=>'required|string',
+            'whatsapp'=>'nullable|string|max:30',
         ]);
         $data=$request->all();
         // return $data;

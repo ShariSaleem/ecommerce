@@ -153,13 +153,15 @@ class Helper{
     }
 
     // Total price with shipping and coupon
-    public static function grandPrice($id,$user_id){
+    public static function grandPrice($id,$user_id=null){
         $order=Order::find($id);
-        dd($id);
         if($order){
-            $shipping_price=(float)$order->shipping->price;
-            $order_price=self::orderPrice($id,$user_id);
-            return number_format((float)($order_price+$shipping_price),2,'.','');
+            $shipping_price = (float) ($order->delivery_charge ?? 0);
+            if ($shipping_price === 0) {
+                $shipping_price = (float) config('shop.shipping', 0);
+            }
+            $order_price = self::totalCartPrice($user_id ?: ($order->user_id ?? null));
+            return number_format((float)($order_price + $shipping_price),2,'.','');
         }else{
             return 0;
         }
@@ -183,7 +185,62 @@ class Helper{
 
     public static function currency($amount)
     {
-        return 'Rs ' . number_format((float) $amount, 2, '.', '');
+        $symbol = config('shop.currency', 'Rs');
+        return $symbol . ' ' . number_format((float) $amount, 2, '.', '');
+    }
+
+    public static function shopPhone($raw = false)
+    {
+        $key = $raw ? 'phone_raw' : 'phone';
+        $value = config('shop.' . $key);
+        if (!$raw) {
+            return $value;
+        }
+        return preg_replace('/\D+/', '', (string) $value);
+    }
+
+    public static function shopWhatsapp($raw = false)
+    {
+        $key = $raw ? 'whatsapp_raw' : 'whatsapp';
+        $value = config('shop.' . $key);
+        if ($raw) {
+            return preg_replace('/\D+/', '', (string) $value);
+        }
+        return $value;
+    }
+
+    public static function shopAddress()
+    {
+        return config('shop.address', 'Kallar Syedan, Rawalpindi');
+    }
+
+    public static function shopMapQuery()
+    {
+        return config('shop.map_query', 'Kallar Syedan, Rawalpindi');
+    }
+
+    public static function shopMapEmbedUrl()
+    {
+        $query = urlencode(self::shopMapQuery());
+        return 'https://www.google.com/maps?q=' . $query . '&output=embed';
+    }
+
+    public static function shopMapDirectionsUrl()
+    {
+        $query = urlencode(self::shopMapQuery());
+        return 'https://www.google.com/maps/dir/?api=1&destination=' . $query;
+    }
+
+    public static function whatsappLink($message, $phoneRaw = null)
+    {
+        $phone = $phoneRaw ?: self::shopWhatsapp(true);
+        return 'https://wa.me/' . $phone . '?text=' . urlencode($message);
+    }
+
+    public static function telLink($phone = null)
+    {
+        $raw = preg_replace('/\D+/', '', (string) ($phone ?: self::shopPhone()));
+        return 'tel:' . $raw;
     }
 }
 

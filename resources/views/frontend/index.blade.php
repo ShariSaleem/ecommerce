@@ -279,8 +279,9 @@
                                 </div>
                                 <div class="col-lg-6 col-md-6 col-12 no-padding">
                                     <div class="content">
-                                        <h4 class="title"><a href="#">{{$product->title}}</a></h4>
-                                        <p class="price with-discount">{{ Helper::currency($product->discount) }}</p>
+                                        <h4 class="title"><a href="{{route('product-detail',$product->slug)}}">{{$product->title}}</a></h4>
+                                        @php $listPrice = $product->price - (($product->price * $product->discount) / 100); @endphp
+                                        <p class="price with-discount">{{ Helper::currency($listPrice) }}</p>
                                     </div>
                                 </div>
                                 </div>

@@ -79,6 +79,13 @@
           <span class="text-danger">{{$message}}</span>
           @enderror
         </div>
+        <div class="form-group">
+          <label for="whatsapp" class="col-form-label">WhatsApp Number <span class="text-info">(used for order notifications)</span></label>
+          <input type="text" class="form-control" name="whatsapp" placeholder="+92 300 1234567" value="{{$data->whatsapp ?? $data->phone}}">
+          @error('whatsapp')
+          <span class="text-danger">{{$message}}</span>
+          @enderror
+        </div>
 
         <div class="form-group mb-3">
            <button class="btn btn-success" type="submit">Update</button>

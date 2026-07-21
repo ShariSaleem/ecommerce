@@ -16,11 +16,9 @@ class CartController extends Controller
     }
 
     public function addToCart(Request $request){
-        // dd($request->all());
-        if (empty($request->slug)) {
-            request()->session()->flash('error','Invalid Products');
-            return back();
-        }        
+        $request->validate([
+            'slug' => 'required|string',
+        ]);
         $product = Product::where('slug', $request->slug)->first();
         // return $product;
         if (empty($product)) {
@@ -84,15 +82,20 @@ class CartController extends Controller
 
     public function singleAddToCart(Request $request){
         $request->validate([
-            'slug'      =>  'required',
-            'quant'      =>  'required',
+            'slug'      =>  'required|string',
+            'quant'     =>  'required|array|min:1',
+            'quant.1'   =>  'required|integer|min:1',
             'size'      =>  'required|string',
         ]);
-        // dd($request->quant[1]);
 
 
         $product = Product::where('slug', $request->slug)->first();
         $size = $request->input('size');
+
+        if (empty($product)) {
+            request()->session()->flash('error','Invalid Products');
+            return back();
+        }
 
         // discounted unit price
         $after_price = ($product->price-($product->price*$product->discount)/100);
