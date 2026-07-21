@@ -357,34 +357,65 @@ class OrderController extends Controller
     }
 
     public function productTrackOrder(Request $request){
-        // return $request->all();
-        $order=Order::where('user_id',auth()->user()->id)->where('order_number',$request->order_number)->first();
-        if($order){
-            if($order->status=="new"){
-            request()->session()->flash('success','Your order has been placed. please wait.');
-            return redirect()->route('home');
+        $request->validate([
+            'order_number' => 'required|string|max:64',
+        ]);
 
-            }
-            elseif($order->status=="process"){
-                request()->session()->flash('success','Your order is under processing please wait.');
-                return redirect()->route('home');
-    
-            }
-            elseif($order->status=="delivered"){
-                request()->session()->flash('success','Your order is successfully delivered.');
-                return redirect()->route('home');
-    
-            }
-            else{
-                request()->session()->flash('error','Your order canceled. please try again');
-                return redirect()->route('home');
-    
-            }
+        $orderNumber = trim((string) $request->order_number);
+
+        // Look up the order by its number. Guest visitors can track any order
+        // using just the number; logged-in users still get scoped to their own
+        // account so they cannot see other people's orders.
+        $query = Order::where('order_number', $orderNumber);
+        if (Auth::check()) {
+            $query->where('user_id', Auth::id());
         }
-        else{
-            request()->session()->flash('error','Invalid order numer please try again');
+        $order = $query->first();
+
+        if (!$order) {
+            if ($request->wantsJson() || $request->ajax()) {
+                return response()->json([
+                    'ok'    => false,
+                    'error' => 'Invalid order number. Please try again.',
+                ], 404);
+            }
+            request()->session()->flash('error','Invalid order number please try again');
             return back();
         }
+
+        $statusMessages = [
+            'new'       => 'Your order has been placed. Please wait.',
+            'process'   => 'Your order is under processing. Please wait.',
+            'delivered' => 'Your order has been successfully delivered.',
+            'cancel'    => 'Your order has been cancelled. Please contact us if you have any questions.',
+        ];
+        $statusKey = $order->status ?: 'new';
+        $message   = $statusMessages[$statusKey]
+            ?? 'Your order status: '.ucfirst($statusKey).'.';
+        $level     = $statusKey === 'cancel' ? 'error' : 'success';
+
+        if ($request->wantsJson() || $request->ajax()) {
+            return response()->json([
+                'ok'      => true,
+                'level'   => $level,
+                'message' => $message,
+                'order'   => [
+                    'order_number'  => $order->order_number,
+                    'name'          => trim($order->first_name.' '.$order->last_name),
+                    'email'         => $order->email,
+                    'phone'         => $order->phone,
+                    'status'        => $statusKey,
+                    'status_label'  => ucfirst($statusKey),
+                    'placed_at'     => optional($order->created_at)->format('d M Y, h:i A'),
+                    'total'         => Helper::currency($order->total_amount),
+                    'payment'       => strtoupper($order->payment_method ?? ''),
+                    'payment_status'=> $order->payment_status,
+                ],
+            ]);
+        }
+
+        request()->session()->flash($level, $message);
+        return redirect()->route('home');
     }
 
     // PDF generate
