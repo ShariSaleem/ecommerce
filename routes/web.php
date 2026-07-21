@@ -152,6 +152,7 @@
 
         // Order
         Route::resource('/order', 'OrderController');
+        Route::post('/order/{id}/whatsapp', [OrderController::class, 'whatsappResend'])->name('order.whatsapp.resend');
         // Shipping
         Route::resource('/shipping', 'ShippingController');
         // Coupon

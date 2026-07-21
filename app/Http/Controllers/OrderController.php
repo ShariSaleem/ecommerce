@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use Illuminate\Http\Request;
 use App\Models\Cart;
 use App\Models\Order;
+use App\Models\Product;
 use App\Models\Shipping;
 use App\User;
 use PDF;
@@ -85,7 +86,7 @@ class OrderController extends Controller
         $order_data['order_number']  = 'ORD-'.strtoupper(Str::random(10));
         $order_data['user_id']       = Auth::id();
         $order_data['shipping_id']   = null;
-        $order_data['delivery_charge']= $shippingCost;
+        //$order_data['delivery_charge']= $shippingCost;
         $order_data['sub_total']     = (float) Helper::totalCartPrice();
         $order_data['quantity']      = (int)  Helper::cartCount();
 
@@ -159,8 +160,9 @@ class OrderController extends Controller
         // Send order confirmation email to user + admin (log driver)
         $this->sendOrderPlacedEmails($order);
 
-        // Flash a WhatsApp click-to-chat link for the buyer to message the admin
-        $message = "Hi, I just placed order ".$order->order_number." (".Helper::currency($order->total_amount)."). Please confirm.";
+        // Build a complete WhatsApp message with order details, items, totals and customer info
+        $order->loadMissing('cart.product');
+        $message = $this->buildOrderWhatsappMessage($order);
         session()->flash('whatsapp_link', Helper::whatsappLink($message));
 
         // clear cart & coupon after order
@@ -393,6 +395,61 @@ class OrderController extends Controller
         // return $file_name;
         $pdf=PDF::loadview('backend.order.pdf',compact('order'));
         return $pdf->download($file_name);
+    }
+
+    // Build a complete WhatsApp message for an order (used by both store() and admin resend)
+    private function buildOrderWhatsappMessage(Order $order): string
+    {
+        $order->loadMissing('cart.product');
+        $lines = [];
+        $lines[] = "*New Order Placed* — ".$order->order_number;
+        $lines[] = "Placed: ".$order->created_at->format('d M Y, h:i A');
+        $lines[] = "";
+        $lines[] = "*Customer*";
+        $lines[] = "Name: ".$order->first_name.' '.$order->last_name;
+        $lines[] = "Phone: ".$order->phone;
+        $lines[] = "Email: ".$order->email;
+        $address = $order->address1.($order->address2 ? ', '.$order->address2 : '');
+        $lines[] = "Address: ".$address.($order->post_code ? ' ('.$order->post_code.')' : '');
+        if (!empty($order->country)) {
+            $lines[] = "Country: ".$order->country;
+        }
+        $lines[] = "";
+        $lines[] = "*Items*";
+        foreach ($order->cart as $line) {
+            $title = $line->product->title ?? 'Item';
+            $size  = $line->size ? ' (Size: '.$line->size.')' : '';
+            $lines[] = "• ".$title.$size." x".(int) $line->quantity." — ".Helper::currency($line->amount);
+        }
+        $lines[] = "";
+        $lines[] = "*Totals*";
+        $lines[] = "Subtotal: ".Helper::currency($order->sub_total);
+        if ((float) $order->coupon > 0) {
+            $lines[] = "Coupon: -".Helper::currency($order->coupon);
+        }
+        $lines[] = "Shipping: ".Helper::currency($order->delivery_charge);
+        $lines[] = "*Total: ".Helper::currency($order->total_amount)."*";
+        $lines[] = "";
+        $lines[] = "Payment: ".strtoupper($order->payment_method)." (".$order->payment_status.")";
+        $lines[] = "";
+        $lines[] = "Please confirm my order. Thank you.";
+        return implode("\n", $lines);
+    }
+
+    // Admin: regenerate the WhatsApp confirmation link for an existing order
+    public function whatsappResend(Request $request, $id)
+    {
+        $order = Order::with('cart.product')->find($id);
+        if (!$order) {
+            request()->session()->flash('error','Order not found');
+            return redirect()->route('order.index');
+        }
+
+        $message = $this->buildOrderWhatsappMessage($order);
+        session()->flash('whatsapp_link', Helper::whatsappLink($message));
+        request()->session()->flash('success','WhatsApp link generated for order '.$order->order_number.'.');
+
+        return redirect()->route('order.index');
     }
     // Income chart
     public function incomeChart(Request $request){
